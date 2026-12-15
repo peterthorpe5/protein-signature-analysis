@@ -5,7 +5,9 @@ usage() {
     cat <<'EOF'
 Usage:
   ./run_protein_signature_app.sh \
-    --resource /absolute/path/completed_result \
+    [--resource /absolute/path/completed_result] \
+    [--workbench-config FILE] [--suite-config FILE] \
+    [--e3-release DIR] [--orthofinder-resource DIR] [--validate-only] \
     [--conda-environment protein_signature_analysis] \
     [--port 8501] \
     [--address localhost]
@@ -20,6 +22,8 @@ require_option_value() {
 }
 
 RESOURCE=""
+SOURCES=()
+VALIDATE=""
 CONDA_ENVIRONMENT="protein_signature_analysis"
 PORT="8501"
 ADDRESS="localhost"
@@ -29,7 +33,17 @@ while [[ $# -gt 0 ]]; do
         --resource)
             require_option_value "$@"
             RESOURCE="${2:-}"
+            SOURCES+=("$1" "$2")
             shift 2
+            ;;
+        --workbench-config|--suite-config|--e3-release|--orthofinder-resource)
+            require_option_value "$@"
+            SOURCES+=("$1" "$2")
+            shift 2
+            ;;
+        --validate-only)
+            VALIDATE="--validate-only"
+            shift
             ;;
         --conda-environment)
             require_option_value "$@"
@@ -58,12 +72,12 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-if [[ -z "${RESOURCE}" ]]; then
-    echo "--resource is required." >&2
+if (( ${#SOURCES[@]} == 0 )); then
+    echo "Supply --resource, a workbench profile or a suite source." >&2
     usage >&2
     exit 2
 fi
-if [[ ! -d "${RESOURCE}" ]]; then
+if [[ -n "$RESOURCE" && ! -d "$RESOURCE" ]]; then
     echo "Resource directory does not exist: ${RESOURCE}" >&2
     exit 2
 fi
@@ -85,4 +99,4 @@ if ! command -v conda >/dev/null 2>&1; then
 fi
 
 conda run --no-capture-output --name "${CONDA_ENVIRONMENT}" \
-    protein-signature-app --resource "${RESOURCE}" --port "${PORT}" --address "${ADDRESS}"
+    protein-signature-app "${SOURCES[@]}" --port "$PORT" --address "$ADDRESS" ${VALIDATE:+"$VALIDATE"}

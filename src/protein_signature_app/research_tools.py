@@ -61,7 +61,12 @@ def completed_job(*, config: WorkbenchConfig, operations: set[str], key: str) ->
     if not jobs:
         st.info("No matching completed jobs yet.")
         return None
-    selected = st.selectbox("Completed job", options=list(jobs), key=key)
+    selected = st.selectbox(
+        "Completed job",
+        options=list(jobs),
+        key=key,
+        help=("Use the saved outputs from this job. Check its input identity before continuing."),
+    )
     return jobs[selected]
 
 
@@ -96,7 +101,12 @@ def render_alignment_viewer(
     options = ["Synthetic example", "Completed MAFFT job", "Upload aligned FASTA"]
     if database is not None:
         options.append("Align a published HOG")
-    mode = st.radio("Alignment source", options, key="wb-jb-source")
+    mode = st.radio(
+        "Alignment source",
+        options,
+        key="wb-jb-source",
+        help=("Choose between a completed alignment and an aligned FASTA supplied here."),
+    )
     mapping = None
     tree = ""
     if mode == "Align a published HOG":
@@ -157,16 +167,36 @@ def render_alignment_viewer(
             records=records,
         )
         alignment_handoffs(config=config, job=job)
-        if not st.checkbox("Open JBrowse viewer", key="wb-jb-open"):
+        if not st.checkbox(
+            "Open JBrowse viewer",
+            key="wb-jb-open",
+            help=(
+                "Display the selected multiple sequence alignment and its optional "
+                "tree in your browser."
+            ),
+        ):
             return
     else:
         upload = st.file_uploader(
-            "Aligned protein FASTA (up to 20 MiB)", type=["fasta", "faa", "fa"], key="wb-jb-msa"
+            "Aligned protein FASTA (up to 20 MiB)",
+            type=["fasta", "faa", "fa"],
+            key="wb-jb-msa",
+            help=("Provide aligned sequences of equal length, including gap characters."),
         )
         optional = st.file_uploader(
-            "Optional Newick tree", type=["nwk", "tree", "txt"], key="wb-jb-tree"
+            "Optional Newick tree",
+            type=["nwk", "tree", "txt"],
+            key="wb-jb-tree",
+            help=(
+                "Use tip identifiers matching the aligned proteins to display a "
+                "tree beside the alignment."
+            ),
         )
-        if upload is None or not st.checkbox("Open JBrowse viewer", key="wb-jb-upload-open"):
+        if upload is None or not st.checkbox(
+            "Open JBrowse viewer",
+            key="wb-jb-upload-open",
+            help=("Display your uploaded alignment and optional tree after validation."),
+        ):
             return
         if upload.size > MAX_UPLOAD_BYTES or (optional is not None and optional.size > 1_000_000):
             raise InputValidationError("Upload at most 20 MiB of FASTA and a 1 MB Newick tree.")
@@ -194,6 +224,7 @@ def render_released_features(*, config: WorkbenchConfig, database: Path) -> None
         list(records),
         key="wb-feature-hog-protein",
         format_func=lambda name: f"{name} · {records[name].species_label or 'Species unrecorded'}",
+        help=("Choose the member whose sequence and recorded annotations you want to inspect."),
     )
     protein = records[identifier]
     rows = recorded_domains(database=database, identifier=identifier)
@@ -239,7 +270,12 @@ def render_feature_viewer(*, config: WorkbenchConfig, database: Path | None = No
     options = ["Completed annotation job", "Upload FASTA and annotation TSV"]
     if database is not None:
         options.append("Published HOG features")
-    mode = st.radio("Feature source", options, key="wb-feature-source")
+    mode = st.radio(
+        "Feature source",
+        options,
+        key="wb-feature-source",
+        help=("Select released annotations, saved results or your own matching annotation files."),
+    )
     if mode == "Published HOG features":
         render_released_features(config=config, database=database)
         return
@@ -249,7 +285,11 @@ def render_feature_viewer(*, config: WorkbenchConfig, database: Path | None = No
         job = completed_job(
             config=config, operations={"annotate", "annotate_proteins"}, key="wb-feature-job"
         )
-        if job is None or not st.checkbox("Open feature viewer", key="wb-feature-open"):
+        if job is None or not st.checkbox(
+            "Open feature viewer",
+            key="wb-feature-open",
+            help=("Show the sequence with its mapped features after validating the inputs."),
+        ):
             return
         pfam = job["operation"] == "annotate"
         fasta = job_bytes(
@@ -258,10 +298,21 @@ def render_feature_viewer(*, config: WorkbenchConfig, database: Path | None = No
         tsv = job_bytes(config=config, job=job, name="domains.tsv" if pfam else "annotations.tsv")
     else:
         source = st.file_uploader(
-            "Exact unaligned FASTA", type=["fa", "faa", "fasta"], key="wb-feature-fasta"
+            "Exact unaligned FASTA",
+            type=["fa", "faa", "fasta"],
+            key="wb-feature-fasta",
+            help=(
+                "Provide the same ungapped sequence used to generate these annotation coordinates."
+            ),
         )
         annotation = st.file_uploader(
-            "annotations.tsv with sequence SHA-256", type=["tsv"], key="wb-feature-tsv"
+            "annotations.tsv with sequence SHA-256",
+            type=["tsv"],
+            key="wb-feature-tsv",
+            help=(
+                "Use the recorded sequence checksum to prevent applying "
+                "coordinates to a different sequence."
+            ),
         )
         if source is None or annotation is None:
             return
@@ -270,7 +321,10 @@ def render_feature_viewer(*, config: WorkbenchConfig, database: Path | None = No
         fasta, tsv = source.getvalue(), annotation.getvalue()
     proteins = fasta_records(text=fasta.decode())
     identifier = st.selectbox(
-        "Protein to inspect", options=list(proteins), key="wb-feature-protein"
+        "Protein to inspect",
+        options=list(proteins),
+        key="wb-feature-protein",
+        help=("Choose a sequence to inspect its matching annotation rows."),
     )
     if job and CONTEXT_FILE in job["artifacts"]:
         evidence = context_for_alignment(
@@ -378,7 +432,11 @@ def trace_figure(
 def render_predicted_models(*, config: WorkbenchConfig) -> None:
     """Inspect a verified ESMFold model and its confidence without another API call."""
     job = completed_job(config=config, operations={"predict_models"}, key="wb-model-result")
-    if job is None or not st.checkbox("Inspect a predicted model", key="wb-model-inspect"):
+    if job is None or not st.checkbox(
+        "Inspect a predicted model",
+        key="wb-model-inspect",
+        help=("Open the viewer for a saved prediction or a matching sequence and model file."),
+    ):
         return
     rows = list(
         csv.DictReader(
@@ -387,7 +445,14 @@ def render_predicted_models(*, config: WorkbenchConfig) -> None:
         )
     )
     choices = {row["sequence_id"]: row["model_file"] for row in rows}
-    selected = st.selectbox("Predicted protein", list(choices), key="wb-model-protein")
+    selected = st.selectbox(
+        "Predicted protein",
+        list(choices),
+        key="wb-model-protein",
+        help=(
+            "Select a prediction from the job. Check sequence identity before comparing residues."
+        ),
+    )
     content = job_bytes(config=config, job=job, name=choices[selected])
     _, _, residues = model_residues(content=content, maximum=config.max_structure_residues)
     st.plotly_chart(
@@ -409,11 +474,18 @@ def render_imported_model(*, config: WorkbenchConfig) -> None:
             "Original one-protein FASTA (20 MiB)",
             type=["fasta", "faa", "fa"],
             key="wb-import-model-fasta",
+            help=(
+                "Use a single FASTA record containing the sequence supplied to the prediction tool."
+            ),
         )
         model = st.file_uploader(
             "Monomer PDB or mmCIF (20 MiB)",
             type=["pdb", "cif", "mmcif"],
             key="wb-import-model-file",
+            help=(
+                "Upload a single protein model with residue numbering consistent "
+                "with its input sequence."
+            ),
         )
         if fasta is None or model is None:
             return
@@ -526,7 +598,13 @@ def render_comparison_report() -> None:
     """Filter a portable rerun by the prior method and the observed LoL status."""
     with st.expander("Inspect a structural rerun report"):
         upload = st.file_uploader(
-            "structural_method_comparison.tsv (20 MiB)", type=["tsv"], key="wb-comparison-report"
+            "structural_method_comparison.tsv (20 MiB)",
+            type=["tsv"],
+            key="wb-comparison-report",
+            help=(
+                "Load the saved comparison table to compare methods used for the "
+                "same pair of models."
+            ),
         )
         if upload is None:
             return
@@ -539,11 +617,20 @@ def render_comparison_report() -> None:
         if not required.issubset(frame.columns):
             raise InputValidationError("Select a structural_method_comparison.tsv from a rerun.")
         methods = sorted(frame["previous_alignment_tool"].unique())
-        method = st.selectbox("Previous method", ["All", *methods], key="wb-report-method")
+        method = st.selectbox(
+            "Previous method",
+            ["All", *methods],
+            key="wb-report-method",
+            help=("Choose which earlier method to compare against the LoL-align result."),
+        )
         status = st.selectbox(
             "LoL-align status",
             ["All", *sorted(frame["lol_status"].unique())],
             key="wb-report-status",
+            help=(
+                "Restrict the table by completion status. A failed calculation has "
+                "no interpretable score."
+            ),
         )
         if method != "All":
             frame = frame.loc[frame["previous_alignment_tool"] == method]
@@ -570,7 +657,14 @@ def render_structure_jobs(*, config: WorkbenchConfig) -> None:
     for role in ("query", "target"):
         key = f"{role}_model"
         label = "Reference query" if role == "query" else "Mobile target"
-        selected = st.selectbox(label, ["Upload a model", *models], key=f"wb-{role}-model-choice")
+        selected = st.selectbox(
+            label,
+            ["Upload a model", *models],
+            key=f"wb-{role}-model-choice",
+            help=(
+                "Supply the model identifier so the comparison records which structure was used."
+            ),
+        )
         if selected != "Upload a model":
             sources[key] = models[selected]
         else:
@@ -578,10 +672,15 @@ def render_structure_jobs(*, config: WorkbenchConfig) -> None:
                 f"{label} coordinate file",
                 type=["pdb", "cif", "mmcif"],
                 key=f"wb-{role}-model-upload",
+                help=("Provide the coordinates belonging to the corresponding identifier."),
             )
             if upload is not None:
                 uploads[key] = upload.getvalue()
-    single = st.checkbox("Use single-domain LoL scoring", key="wb-lol-single")
+    single = st.checkbox(
+        "Use single-domain LoL scoring",
+        key="wb-lol-single",
+        help=("Use this only for an appropriate single-domain comparison. Record the chosen mode."),
+    )
     if st.button("Queue LoL-align pair", disabled=len(uploads) + len(sources) != 2):
         identifier = submit_job(
             config=config,
@@ -593,7 +692,11 @@ def render_structure_jobs(*, config: WorkbenchConfig) -> None:
         st.success(f"Queued {identifier}. Follow it in Jobs & results.")
     render_comparison_report()
     job = completed_job(config=config, operations={"structure_pair"}, key="wb-lol-result")
-    if job is None or not st.checkbox("Inspect completed structural comparison", key="wb-lol-view"):
+    if job is None or not st.checkbox(
+        "Inspect completed structural comparison",
+        key="wb-lol-view",
+        help=("Choose a saved pairwise comparison and inspect its inputs and results."),
+    ):
         return
     records = list(
         csv.DictReader(
@@ -630,7 +733,10 @@ def render_deepclust_import(*, config: WorkbenchConfig) -> None:
         "Import a selected Parquet result and reuse its complete FASTA in other workbench jobs."
     )
     upload = st.file_uploader(
-        "DeepClust result Parquet (up to 20 MiB)", type=["parquet"], key="wb-deepclust-export"
+        "DeepClust result Parquet (up to 20 MiB)",
+        type=["parquet"],
+        key="wb-deepclust-export",
+        help=("Provide a DeepClust Parquet file containing identifiers and amino acid sequences."),
     )
     if upload is None:
         return
@@ -642,12 +748,31 @@ def render_deepclust_import(*, config: WorkbenchConfig) -> None:
             hide_index=True,
             width="stretch",
         )
-    identifier = st.selectbox("Protein identifier field", names, key="wb-import-id")
-    sequence = st.selectbox(
-        "Protein sequence field", names, index=min(1, len(names) - 1), key="wb-import-sequence"
+    identifier = st.selectbox(
+        "Protein identifier field",
+        names,
+        key="wb-import-id",
+        help=("Select the column containing the protein IDs to preserve in the FASTA."),
     )
-    cluster = st.selectbox("Optional exact cluster field", ["", *names], key="wb-import-cluster")
-    value = st.text_input("Exact cluster ID", disabled=not cluster, key="wb-import-cluster-id")
+    sequence = st.selectbox(
+        "Protein sequence field",
+        names,
+        index=min(1, len(names) - 1),
+        key="wb-import-sequence",
+        help=("Select the column containing complete amino acid sequences."),
+    )
+    cluster = st.selectbox(
+        "Optional exact cluster field",
+        ["", *names],
+        key="wb-import-cluster",
+        help=("Choose a column for an exact cluster filter or leave it unset for all rows."),
+    )
+    value = st.text_input(
+        "Exact cluster ID",
+        disabled=not cluster,
+        key="wb-import-cluster-id",
+        help=("Use the complete cluster label, including any prefix and leading zeroes."),
+    )
     if st.button(
         "Queue portable family import",
         disabled=identifier == sequence or bool(cluster) != bool(value),

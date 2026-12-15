@@ -4,6 +4,8 @@ set -Eeuo pipefail
 readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "${SCRIPT_DIR}"
 
+bash -n scripts/build_suite_wheels.sh
+bash -n scripts/check_combined_app.sh
 bash -n launch_protein_signature_denbi.sh
 bash -n scripts/install_foldseek_lolalign.sh
 

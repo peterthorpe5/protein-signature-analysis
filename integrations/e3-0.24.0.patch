@@ -1,0 +1,96 @@
+diff --git a/e3_python_app/pyproject.toml b/e3_python_app/pyproject.toml
+index f5f6eeb..11ae034 100644
+--- a/e3_python_app/pyproject.toml
++++ b/e3_python_app/pyproject.toml
+@@ -5,5 +5,5 @@ build-backend = "setuptools.build_meta"
+ [project]
+ name = "e3-python-app"
+-version = "0.24.0"
++version = "0.24.0+psa.1"
+ description = "Testable Streamlit and DuckDB browser for the ARIA plant E3 resource"
+ readme = "README.md"
+@@ -14,7 +14,7 @@ dependencies = [
+   "biopython>=1.85,<2",
+   "duckdb>=1.4,<2",
+-  "kaleido>=0.2.1,<1",
++  "kaleido>=1,<2",
+   "pandas>=2.2,<3",
+-  "plotly>=6,<7",
++  "plotly>=6.1.1,<7",
+   "pyarrow>=18,<26",
+   "requests>=2.32.4,<3",
+diff --git a/e3_python_app/src/e3app/exports.py b/e3_python_app/src/e3app/exports.py
+index 7ded5e2..956c42b 100644
+--- a/e3_python_app/src/e3app/exports.py
++++ b/e3_python_app/src/e3app/exports.py
+@@ -654,9 +654,8 @@ def plotly_figure_to_pdf_bytes(
+             width=int(width),
+             height=int(height),
+-            engine="kaleido",
+         )
+     except (ImportError, OSError, RuntimeError, ValueError) as exc:
+         raise RuntimeError(
+-            "Plot PDF export requires the packaged Kaleido renderer. "
++            "Plot PDF export requires Kaleido and Chrome or Chromium. "
+             "Install the application dependencies and try again."
+         ) from exc
+diff --git a/e3_python_app/src/e3app/resource_browser.py b/e3_python_app/src/e3app/resource_browser.py
+index 777d728..8020a0f 100644
+--- a/e3_python_app/src/e3app/resource_browser.py
++++ b/e3_python_app/src/e3app/resource_browser.py
+@@ -645,7 +645,13 @@ def render_resource_search(
+         )
+     source = source_identity(config=config)
++    requested = st.session_state.pop("signature_e3_group", "")
++    if requested:
++        st.session_state["signature_e3_input"] = requested
++        st.session_state["signature_e3_mode"] = "exact"
++        st.session_state["search_wider_fields"] = False
+     with st.form("unified_resource_search"):
+         text = st.text_area(
+             "Search term(s)",
++            key="signature_e3_input",
+             placeholder="Q9SA03\nN0.HOG0004891\nF-box protein",
+             help="Up to 50 terms, separated by newlines, commas, semicolons or tabs.",
+@@ -655,4 +661,5 @@ def render_resource_search(
+             "Matching method",
+             ("smart", "exact", "contains"),
++            key="signature_e3_mode",
+             horizontal=True,
+             help="Smart uses exact IDs and partial names; contains supports incomplete IDs.",
+@@ -665,4 +672,6 @@ def render_resource_search(
+         )
+         submitted = st.form_submit_button("Search the complete loaded resource", type="primary")
++    if requested:
++        submitted = True
+     state_key = "complete_resource_search"
+     state = st.session_state.get(state_key)
+diff --git a/e3_python_app/src/e3app/streamlit_app.py b/e3_python_app/src/e3app/streamlit_app.py
+index 27741df..d784beb 100644
+--- a/e3_python_app/src/e3app/streamlit_app.py
++++ b/e3_python_app/src/e3app/streamlit_app.py
+@@ -6016,13 +6016,19 @@ def _render_visual_explorer(
+
+
+-def render_app() -> None:
+-    """Render the complete point-and-click ARIA E3 resource explorer."""
+-    st.set_page_config(page_title="ARIA Plant E3 Resource", layout="wide")
++def render_app(*, embedded: bool = False) -> None:
++    """Render the complete point-and-click ARIA E3 resource explorer.
++
++    Args:
++        embedded: Let the suite host own browser configuration and page search.
++    """
++    if not embedded:
++        st.set_page_config(page_title="ARIA Plant E3 Resource", layout="wide")
+     st.markdown(_WRAPPED_TAB_CSS, unsafe_allow_html=True)
+     with st.container(key="e3_header"):
+         title, finder = st.columns([3, 2], vertical_alignment="center")
+         title.title("ARIA plant E3 discovery and ligandability resource")
+-        with finder:
+-            render_finder()
++        if not embedded:
++            with finder:
++                render_finder()
+     try:
+         config = config_from_environment()

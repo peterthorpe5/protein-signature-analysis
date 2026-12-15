@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -10,7 +11,7 @@ import yaml
 from protein_signatures.pipeline import run_campaign
 
 
-@pytest.fixture(name="example_dir")
+@pytest.fixture(name="example_dir", scope="session")
 def fixture_example_dir() -> Path:
     """Return the packaged offline example directory.
 
@@ -22,7 +23,24 @@ def fixture_example_dir() -> Path:
 
 
 @pytest.fixture(name="completed_result")
-def fixture_completed_result(tmp_path: Path, example_dir: Path) -> Path:
+def fixture_completed_result(tmp_path: Path, published_example: Path) -> Path:
+    """Copy the verified campaign so each test has its own mutable files."""
+    return shutil.copytree(src=published_example, dst=tmp_path / "result")
+
+
+@pytest.fixture(name="published_example", scope="session")
+def fixture_published_example(tmp_path_factory: pytest.TempPathFactory, example_dir: Path) -> Path:
+    """Build the portable offline campaign once per test process."""
+    return build_example(tmp_path=tmp_path_factory.mktemp("published"), example_dir=example_dir)
+
+
+@pytest.fixture(name="resumable_result")
+def fixture_resumable_result(tmp_path: Path, example_dir: Path) -> Path:
+    """Keep the campaign configuration and checkpoints for publication tests."""
+    return build_example(tmp_path=tmp_path, example_dir=example_dir)
+
+
+def build_example(*, tmp_path: Path, example_dir: Path) -> Path:
     """Run and return one complete offline campaign.
 
     Args:

@@ -1,0 +1,23 @@
+# Save a private copy outside the repository. Paths are relative to this file.
+# Remove either section to open just one companion. Do not put secrets here.
+[e3]
+# Choose exactly one primary source from duckdb, parquet or run_dir.
+duckdb = "e3/10_integrated_resource/duckdb/e3_integrated_resource.duckdb"
+# parquet = "e3/master.parquet"
+# run_dir = "e3"
+max_rows = 1000
+# expression_duckdb = "expression/atlas.duckdb"
+# pocket_review_dir = "e3/human_plant_structural_extension/plant_pocket_review"
+# human_plant_review_dir = "e3/human_plant_structural_extension/pocket_review"
+# taxonomy_map = "e3/taxonomy.tsv"
+# research_config = "profiles/e3_research.toml"
+
+[orthofinder]
+resource = "orthofinder"
+# taxonomy_map = "orthofinder_taxonomy.tsv"
+# expected_taxa = "expected_taxa.tsv"
+# focus_proteins = "focus_proteins.tsv"
+# cache_dir = "cache/orthofinder"
+# terminal_motif_parquet = "orthofinder/evidence/protein_sequences.parquet"
+# research_config = "profiles/orthofinder_research.toml"
+# log = "logs/orthofinder.log"

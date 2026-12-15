@@ -16,7 +16,12 @@ from .workspace_ui import open_research_tool
 
 def choose_hog(*, database: Path, key: str) -> HogScope | None:
     """Choose a HOG from a literal search, with its run and hierarchy shown."""
-    search = st.text_input("Search published HOG IDs", key=f"{key}-search", max_chars=200)
+    search = st.text_input(
+        "Search published HOG IDs",
+        key=f"{key}-search",
+        max_chars=200,
+        help=("Type a literal fragment of a hierarchical orthogroup ID to narrow the list."),
+    )
     scopes = search_hogs(database=database, text=search)
     if not scopes:
         st.info("No published HOG matches that search.")
@@ -48,12 +53,17 @@ def choose_hog_members(
             ("All available released sequences", "Exact member subset"),
             horizontal=True,
             key=f"{key}-scope",
+            help=("Select the released proteins to carry into a separate analysis."),
         )
         == "Exact member subset"
     )
     values = None
     if subset:
-        text = st.text_area("Exact member IDs, one per line", key=f"{key}-ids")
+        text = st.text_area(
+            "Exact member IDs, one per line",
+            key=f"{key}-ids",
+            help=("Use one full published ID per line. All entries must belong to this group."),
+        )
         values = [line.strip() for line in text.splitlines() if line.strip()]
         if not values:
             return scope, None, subset
@@ -65,7 +75,11 @@ def choose_hog_members(
     )
     count = int(frame.sequence.ne("").sum())
     st.caption(f"{len(frame):,} selected published members · {count:,} with an available sequence")
-    if st.checkbox("Show selected member IDs and species", key=f"{key}-members"):
+    if st.checkbox(
+        "Show selected member IDs and species",
+        key=f"{key}-members",
+        help=("Preview the species and members before using these proteins in another task."),
+    ):
         visible = frame[["protein_id", "species_label"]].assign(
             sequence_available=frame.sequence.ne(""),
         )

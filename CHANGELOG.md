@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0 - 2026-12-14
+
+- Open E3 and OrthoFinder in the signature viewer using optional companion
+  wheels. Find any connected page by task or return to the shared search.
+- Search for exact protein and group IDs across independent results, review
+  labelled matches and open a specific protein, group dossier, expression
+  profile or OrthoFinder cluster with its original identity.
+- Inspect matching signature models with the E3 WhatRes controls. Add local
+  help to the result viewer and research workbench.
+- Validate launch profiles and sidecars before serving. Retain the original
+  campaign, workbench, analysis and batch entry points.
+
 ## 0.5.0 - 2026-11-12
 
 - Port the shared research workflows from E3 Python app v0.23.10. Search released

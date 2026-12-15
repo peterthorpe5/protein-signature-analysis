@@ -9,6 +9,25 @@ sequence, domain, fold and structural features that are common in—and statisti
 associated with—a reviewed protein type. It publishes an immutable, file-first scientific
 result bundle plus a Streamlit application for interrogation and optional family expansion.
 
+## Start with the app
+
+Version 0.6.0 includes an optional combined viewer. **Find across results** looks up
+one protein or HOG across the sources you connect. Use **Find a task** to search
+the 12 signature pages, 35 E3 pages and 17 OrthoFinder pages by name. Select
+a specific match to open its native evidence, ranking, expression or cluster view.
+
+- [Install and open the combined viewer](docs/combined_app.md) for one or more
+  independent releases, including the optional model geometry controls.
+- To open a signature campaign alone, install the app extra and run
+  `protein-signature-app --resource /path/to/completed_result`.
+- For an independent signature workbench, use
+  `protein-signature-app --workbench-config /path/to/workbench.toml`.
+
+The [example suite profile](configs/suite.example.toml) covers review directories,
+taxonomy, RNA-seq and separate research profiles. A missing resource leaves that
+workspace out of the menu. Identical HOG numbers can refer to different families
+in different runs.
+
 ## Protein research workbench on Stefan and Sabrina
 
 Version 0.3.0 adds a guided **Protein research workbench**: choose seeds from protein

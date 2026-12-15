@@ -1,0 +1,80 @@
+diff --git a/pyproject.toml b/pyproject.toml
+index face445..0d154c6 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -5,5 +5,5 @@ build-backend = "setuptools.build_meta"
+ [project]
+ name = "orthofinder-results"
+-version = "0.13.0"
++version = "0.13.0+psa.1"
+ description = "Version-aware, queryable interrogation of OrthoFinder result sets"
+ readme = "README.md"
+diff --git a/src/orthofinder_interrogation_app/app.py b/src/orthofinder_interrogation_app/app.py
+index 8b53063..041974c 100644
+--- a/src/orthofinder_interrogation_app/app.py
++++ b/src/orthofinder_interrogation_app/app.py
+@@ -167,6 +167,10 @@ _DISTANCE_STATUS_LABELS = {
+
+
+-def main() -> None:
+-    """Render the complete local read-only application."""
++def main(*, embedded: bool = False) -> None:
++    """Render the complete local read-only application.
++
++    Args:
++        embedded: Use the suite configuration and fixed launcher paths.
++    """
+
+     logo_path = Path(
+@@ -177,12 +181,14 @@ def main() -> None:
+         )
+     )
+-    st.set_page_config(
+-        page_title="OrthoFinder Interrogation",
+-        page_icon=str(logo_path),
+-        layout="wide",
+-    )
+-    st.logo(str(logo_path), size="large")
++    if not embedded:
++        st.set_page_config(
++            page_title="OrthoFinder Interrogation",
++            page_icon=str(logo_path),
++            layout="wide",
++        )
++        st.logo(str(logo_path), size="large")
+     _inject_style()
+-    _configure_application_logging()
++    if not embedded or os.environ.get(LOG_ENVIRONMENT_VARIABLE):
++        _configure_application_logging()
+     st.title("OrthoFinder Interrogation")
+     st.caption(
+@@ -194,4 +200,5 @@ def main() -> None:
+         "Data resource",
+         value=default_resource,
++        disabled=embedded,
+         help=(
+             "Choose a completed orthofinder-results directory or its "
+@@ -215,4 +222,5 @@ def main() -> None:
+             "Analysis cache directory",
+             value=default_cache,
++            disabled=embedded,
+             help="Must remain outside the immutable completed resource.",
+         )
+@@ -220,4 +228,5 @@ def main() -> None:
+             "Reviewed taxonomy TSV",
+             value=os.environ.get(TAXONOMY_ENVIRONMENT_VARIABLE, ""),
++            disabled=embedded,
+             help="Optional versioned sidecar; mappings are never guessed.",
+         )
+@@ -225,4 +234,5 @@ def main() -> None:
+             "Expected-taxon TSV",
+             value=os.environ.get(EXPECTED_TAXA_ENVIRONMENT_VARIABLE, ""),
++            disabled=embedded,
+             help="Optional reviewed expected universe for Selection coverage tree.",
+         )
+@@ -230,4 +240,5 @@ def main() -> None:
+             "Focus-protein TSV",
+             value=os.environ.get(FOCUS_ENVIRONMENT_VARIABLE, ""),
++            disabled=embedded,
+             help=(
+                 "Optional replacement for the packaged E3 seed authority. Plain and "

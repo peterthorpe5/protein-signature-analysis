@@ -126,6 +126,10 @@ def render_workbench(*, config_path: Path | None, database: Path | None = None) 
             ),
             horizontal=True,
             key="wb-stage",
+            help=(
+                "Move between input selection, analysis and saved jobs. Completed "
+                "jobs remain available."
+            ),
         )
         if stage == "Start here":
             st.markdown(GUIDE)
@@ -202,6 +206,7 @@ def render_seeds(*, config: WorkbenchConfig, database: Path | None) -> None:
             *(("Search published HOGs",) if database is not None else ()),
         ),
         key="wb-seed-route",
+        help=("Choose how to supply the proteins that start this analysis."),
     )
     if route == "Upload or paste protein FASTA":
         upload = st.file_uploader(
@@ -215,7 +220,13 @@ def render_seeds(*, config: WorkbenchConfig, database: Path | None) -> None:
             ),
         )
         pasted = st.text_area(
-            label="Or paste protein FASTA", key="wb-seed-paste", placeholder=">protein_A\nMAAKLVV"
+            label="Or paste protein FASTA",
+            key="wb-seed-paste",
+            placeholder=">protein_A\nMAAKLVV",
+            help=(
+                "Paste FASTA headers and amino acid sequences. Use a unique "
+                "identifier for each record."
+            ),
         )
         if st.button(label="Use these seed proteins"):
             payload = upload.getvalue() if upload is not None else pasted.encode()
@@ -254,7 +265,14 @@ def render_seeds(*, config: WorkbenchConfig, database: Path | None) -> None:
                 "they are mapped to global DeepClust IDs in the next step."
             ),
         )
-        values = st.text_area(label="Exact selector IDs, one per line", key="wb-selector-ids")
+        values = st.text_area(
+            label="Exact selector IDs, one per line",
+            key="wb-selector-ids",
+            help=(
+                "Enter full IDs with the original spelling, one per line, to "
+                "restrict this selection."
+            ),
+        )
         maximum = st.number_input(
             label="Maximum complete seed count",
             min_value=1,
@@ -348,6 +366,7 @@ def render_discovery(*, config: WorkbenchConfig) -> None:
         label="Discovery route",
         options=("Map exact protein identifiers", "Search representative sequences"),
         key="wb-discovery-route",
+        help=("Choose which configured data source to search for related proteins."),
     )
     if route == "Map exact protein identifiers":
         st.write(
@@ -444,7 +463,10 @@ def render_retrieval(*, config: WorkbenchConfig) -> None:
     if jobs:
         options = {job_label(job=job): job for job in jobs}
         label = st.selectbox(
-            label="Completed discovery job", options=list(options), key="wb-retrieve-job"
+            label="Completed discovery job",
+            options=list(options),
+            key="wb-retrieve-job",
+            help=("Use a completed search as the source of the family for this task."),
         )
         job = options[label]
         filename = "mapping.tsv" if job["operation"] == "resolve" else "representative_hits.tsv"
@@ -514,6 +536,7 @@ def family_input(*, config: WorkbenchConfig, database: Path | None = None) -> tu
             *candidates,
         ],
         key="wb-family-source",
+        help=("Select the family sequence file to use in this analysis."),
     )
     if selected == "Current seed snapshot":
         uploads = {"family": seed_snapshot}
@@ -533,6 +556,10 @@ def family_input(*, config: WorkbenchConfig, database: Path | None = None) -> tu
         elif database is not None and st.checkbox(
             "Match this saved input to a released HOG for species context",
             key="wb-legacy-context",
+            help=(
+                "Check for a matching group in the published campaign before "
+                "reusing species information."
+            ),
         ):
             matched, _ = released_inputs(database=database, config=config, key="wb-legacy-family")
             if "context" in matched:
@@ -551,6 +578,7 @@ def family_input(*, config: WorkbenchConfig, database: Path | None = None) -> tu
         label="Family protein FASTA (maximum 20 MiB)",
         type=["fa", "faa", "fasta"],
         key="wb-family-upload",
+        help=("Select an unaligned protein family with unique FASTA identifiers."),
     )
     return ({"family": upload.getvalue()} if upload is not None else {}), {}
 
@@ -579,6 +607,9 @@ def render_analysis(
             "Prepare expanded campaign inputs",
         ),
         key="wb-analysis-task",
+        help=(
+            "Choose an analysis to run on the selected proteins. Review the input summary first."
+        ),
     )
     uploads, sources = family_input(config=config, database=database)
     parameters, operation = (
@@ -659,7 +690,12 @@ def render_analysis(
         parameters = {
             "comparison_ids": parse_ids(text=text),
             "include_within_comparison": st.checkbox(
-                label="Also include within-comparison validated signatures", value=False
+                label="Also include within-comparison validated signatures",
+                value=False,
+                help=(
+                    "Include the separately labelled validation evidence when "
+                    "inspecting this comparison."
+                ),
             ),
         }
         annotation_jobs = [
@@ -671,6 +707,10 @@ def render_analysis(
         chosen = st.selectbox(
             label="Optional Pfam evidence from the same protein input",
             options=["No extra evidence", *options],
+            help=(
+                "Use domain calls for the same sequences. Unassessed proteins have "
+                "unknown domain status."
+            ),
         )
         if chosen in options:
             sources["features"] = {"job_id": chosen, "name": "query_features.tsv"}
@@ -728,6 +768,7 @@ def render_research_tools(
             "Import DeepClust results",
         ),
         key="wb-research-tool",
+        help=("Choose a viewer or analysis for the selected protein family."),
     )
     if tool == "JBrowse MSA":
         render_alignment_viewer(config=config, config_path=config_path, database=database)
@@ -786,7 +827,15 @@ def render_research_tools(
             "Local eggNOG-mapper": "eggnog",
         }
         engine = engines[
-            st.selectbox("Annotation provider", list(engines), key="wb-annotation-engine")
+            st.selectbox(
+                "Annotation provider",
+                list(engines),
+                key="wb-annotation-engine",
+                help=(
+                    "Choose a configured service. External services receive the "
+                    "sequences you submit."
+                ),
+            )
         ]
     uploads, sources = family_input(config=config, database=database)
     parameters = {
@@ -794,6 +843,10 @@ def render_research_tools(
             text=st.text_area(
                 "Exact protein IDs, one per line (blank selects the whole bounded input)",
                 key=f"wb-selected-{engine}",
+                help=(
+                    "Provide a subset of exact family IDs or leave blank to include "
+                    "the complete selection."
+                ),
             )
         ),
     }
@@ -805,6 +858,7 @@ def render_research_tools(
         parameters["remote_allowed"] = st.checkbox(
             f"Send the selected amino-acid sequences to {service}",
             key=f"wb-provider-consent-{engine}",
+            help=("Confirm permission to send these sequences to the displayed external service."),
         )
         can_submit = can_submit and parameters["remote_allowed"]
     if not model:
@@ -827,8 +881,17 @@ def render_research_tools(
             st.info("Enter an EBI contact for this request.")
             can_submit = False
     if engine == "eggnog":
-        parameters["tax_scope"] = st.text_input("eggNOG taxonomy scope", value="auto")
-        parameters["target_taxon"] = st.text_input("Optional exact target taxon ID")
+        parameters["tax_scope"] = st.text_input(
+            "eggNOG taxonomy scope",
+            value="auto",
+            help=(
+                "Restrict the annotation search to an appropriate taxonomic scope for this family."
+            ),
+        )
+        parameters["target_taxon"] = st.text_input(
+            "Optional exact target taxon ID",
+            help=("Provide a numeric taxon ID only when you need to restrict the target taxon."),
+        )
         if not config.eggnog_data:
             st.info("Configure the local eggNOG database directory to enable this route.")
             can_submit = False
@@ -909,7 +972,14 @@ def render_jobs(*, config: WorkbenchConfig, config_path: Path | None = None) -> 
         width="stretch",
     )
     options = {job_label(job=job, with_status=True): job for job in jobs}
-    selected = st.selectbox(label="Inspect job", options=list(options), key="wb-inspect-job")
+    selected = st.selectbox(
+        label="Inspect job",
+        options=list(options),
+        key="wb-inspect-job",
+        help=(
+            "Open the job record to inspect status, logs, input identity and available downloads."
+        ),
+    )
     job = options[selected]
     if job["status"] == "QUEUED" and config_path is not None:
         if st.button("Start this queued job on the app host"):
@@ -1016,7 +1086,15 @@ def render_jobs(*, config: WorkbenchConfig, config_path: Path | None = None) -> 
             )
             alignment_text = alignment_path.read_text(encoding="utf-8")
             first = int(
-                st.number_input(label="First alignment position to display", min_value=1, value=1)
+                st.number_input(
+                    label="First alignment position to display",
+                    min_value=1,
+                    value=1,
+                    help=(
+                        "Set the first aligned column to display. Gap columns count "
+                        "towards this position."
+                    ),
+                )
             )
             st.code(body=alignment_window(text=alignment_text, start=first))
             st.caption(
@@ -1027,7 +1105,11 @@ def render_jobs(*, config: WorkbenchConfig, config_path: Path | None = None) -> 
                 )
             )
             if "tree.nwk" in job.get("artifacts", {}) and st.checkbox(
-                label="Show interactive phylogram"
+                label="Show interactive phylogram",
+                help=(
+                    "Show the tree with branch lengths when available. Large trees may "
+                    "take longer to draw."
+                ),
             ):
                 tree_path = artifact_path(config=config, job_id=job["job_id"], name="tree.nwk")
                 map_path = artifact_path(config=config, job_id=job["job_id"], name="tip_labels.tsv")
@@ -1047,14 +1129,23 @@ def render_jobs(*, config: WorkbenchConfig, config_path: Path | None = None) -> 
     names = sorted(job.get("artifacts", {}))
     if not names:
         return
-    name = st.selectbox(label="Result file", options=names, key=f"wb-artifact-{job['job_id']}")
+    name = st.selectbox(
+        label="Result file",
+        options=names,
+        key=f"wb-artifact-{job['job_id']}",
+        help=(
+            "Choose the saved output to preview or download. Inspect the file type and job first."
+        ),
+    )
     record = job["artifacts"][name]
     st.caption(
         f"Complete file: {record['bytes']:,} bytes. "
         "Downloads are checked against their saved SHA-256."
     )
     if name.endswith(".tsv") and st.checkbox(
-        label="Show table preview (first 1000 rows)", key=f"wb-preview-{job['job_id']}-{name}"
+        label="Show table preview (first 1000 rows)",
+        key=f"wb-preview-{job['job_id']}-{name}",
+        help=("Read up to 1,000 rows on screen. This leaves the saved file unchanged."),
     ):
         path = artifact_path(config=config, job_id=job["job_id"], name=name)
         frame = pd.read_csv(filepath_or_buffer=path, sep="\t", nrows=1000)

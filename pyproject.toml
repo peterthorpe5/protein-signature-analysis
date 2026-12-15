@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "protein-signature-analysis"
-version = "0.5.0"
+version = "0.6.0"
 description = "Reproducible discovery and visualisation of protein-family sequence and structural signatures"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -50,6 +50,10 @@ Repository = "https://github.com/peterthorpe5/protein-signature-analysis"
 Issues = "https://github.com/peterthorpe5/protein-signature-analysis/issues"
 
 [project.optional-dependencies]
+suite = [
+  "e3-python-app==0.24.0+psa.1",
+  "orthofinder-results[app]==0.13.0+psa.1",
+]
 app = [
   "kaleido>=1,<2",
   "plotly>=6,<7",

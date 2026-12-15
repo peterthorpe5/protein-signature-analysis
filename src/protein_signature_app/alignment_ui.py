@@ -61,7 +61,14 @@ def render_alignment_submit(
         key=f"{key}-ref",
         help="Controls the reference statistics. Leave blank to use the first ID in sorted order.",
     ).strip()
-    tree = st.checkbox("Infer a FastTree WAG+gamma tree", key=f"{key}-tree")
+    tree = st.checkbox(
+        "Infer a FastTree WAG+gamma tree",
+        key=f"{key}-tree",
+        help=(
+            "Infer an approximate tree from the alignment with the WAG amino "
+            "acid model and gamma rate variation."
+        ),
+    )
     execution = execution_choice(config_path=config_path, key=f"{key}-execution")
     if st.button(button_label, key=f"{key}-submit", disabled="family" not in (uploads | sources)):
         st.session_state[f"{key}-last"] = queue_job(
@@ -130,7 +137,13 @@ def render_alignment_statistics(
     records: dict[str, str],
 ) -> None:
     """Display saved reference metrics and a bounded selected pairwise identity matrix."""
-    if not st.checkbox("Inspect alignment statistics and identity", key="wb-jb-stats"):
+    if not st.checkbox(
+        "Inspect alignment statistics and identity",
+        key="wb-jb-stats",
+        help=(
+            "Inspect coverage and pairwise similarity before interpreting the alignment or tree."
+        ),
+    ):
         return
     st.caption(
         f"{len(records):,} aligned proteins · {len(next(iter(records.values()))):,} columns. "
@@ -157,6 +170,10 @@ def render_alignment_statistics(
         default=list(records)[: min(maximum, 40)],
         max_selections=maximum,
         key=f"wb-jb-identity-{job['job_id']}",
+        help=(
+            "Choose which sequences to compare. Each cell gives the pairwise "
+            "identity for that pair."
+        ),
     )
     if not selected:
         return
@@ -196,7 +213,10 @@ def saved_tree(
             data=job_bytes(config=config, job=job, name=CONTEXT_FILE),
             records=records,
         )
-    elif database is not None and st.checkbox("Recover HOG context for this saved alignment"):
+    elif database is not None and st.checkbox(
+        "Recover HOG context for this saved alignment",
+        help=("Restore group and species labels only where the saved sequences match the release."),
+    ):
         supplied, _ = released_inputs(database=database, config=config, key="wb-legacy-alignment")
         if "context" in supplied:
             evidence = context_for_alignment(data=supplied["context"], records=records)
@@ -223,6 +243,7 @@ def saved_tree(
         "Tree for this alignment",
         [*options, "No tree", "Reviewed species backbone"],
         key=f"wb-jb-tree-choice-{job['job_id']}",
+        help=("Choose the tree to display alongside these aligned sequences."),
     )
     if len(records) >= 3:
         with st.expander("Infer FastTree from this saved alignment"):
@@ -267,6 +288,10 @@ def saved_tree(
             "Reviewed species Newick (exact names or reviewed taxon IDs)",
             type=["nwk", "tree", "txt"],
             key="wb-jb-backbone",
+            help=(
+                "Supply a species tree with matching tip labels to compare it with "
+                "the protein tree."
+            ),
         )
         if backbone is None:
             return "", None
@@ -288,7 +313,11 @@ def saved_tree(
     else:
         return "", None
     st.download_button("Download Newick", newick, name, on_click="ignore")
-    if st.checkbox("Preview interactive tree", key="wb-jb-tree-preview"):
+    if st.checkbox(
+        "Preview interactive tree",
+        key="wb-jb-tree-preview",
+        help=("Draw this tree in the browser. Turn it off to keep large results lighter."),
+    ):
         st.plotly_chart(
             tree_figure(newick=newick, labels=labels or {name: name for name in records}),
             width="stretch",

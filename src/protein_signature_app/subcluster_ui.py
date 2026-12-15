@@ -36,7 +36,11 @@ def partition_choice(
     """Choose a partition without exposing an unbounded browser widget."""
     summary = partition_summary(config=config, job=job)
     key = f"wb-partition-{job['job_id']}" if optional else "wb-subcluster-review-id"
-    query = st.text_input("Filter subclusters by ID or centroid", key=f"{key}-search").strip()
+    query = st.text_input(
+        "Filter subclusters by ID or centroid",
+        key=f"{key}-search",
+        help=("Type a literal part of the subcluster ID or its representative sequence ID."),
+    ).strip()
     if query:
         keep = summary.subcluster_id.str.contains(
             query, case=False, regex=False
@@ -62,6 +66,7 @@ def partition_choice(
         list(options),
         key=key,
         format_func=lambda value: options[value],
+        help=("Inspect a saved subcluster and the members assigned to its centroid."),
     )
 
 
@@ -107,7 +112,11 @@ def subcluster_review(*, config: WorkbenchConfig, job: dict) -> None:
             kwargs={"tool": tool, "selection": selection},
             key=f"wb-partition-open-{tool}",
         )
-    if not st.checkbox("Open interactive centroid network", key="wb-subcluster-network"):
+    if not st.checkbox(
+        "Open interactive centroid network",
+        key="wb-subcluster-network",
+        help=("Draw the relationships between representative sequences on demand."),
+    ):
         return
     summary = partition_summary(config=config, job=job)
     labels = dict(zip(summary.subcluster_id, summary.representative_id, strict=True))
@@ -119,6 +128,7 @@ def subcluster_review(*, config: WorkbenchConfig, job: dict) -> None:
         max_selections=12,
         format_func=lambda value: f"{labels[value]} · {value}",
         key="wb-network-groups",
+        help=("Limit the network to selected groups to keep the display readable."),
     )
     if not groups:
         return
@@ -202,21 +212,46 @@ def render_subclustering(
         "both sequence coverages and significance. Failed or missing links become singletons."
     )
     with st.expander("Start a new audited subclustering job", expanded=True):
-        identity = st.number_input("Minimum exact identity (%)", 1.0, 100.0, 70.0, step=1.0)
-        coverage = st.number_input(
-            "Minimum coverage of both proteins (%)", 1.0, 100.0, 80.0, step=1.0
+        identity = st.number_input(
+            "Minimum exact identity (%)",
+            1.0,
+            100.0,
+            70.0,
+            step=1.0,
+            help=("Require at least this percentage of identical residues in the alignment."),
         )
-        evalue = st.text_input("Maximum E-value", "1e-10")
+        coverage = st.number_input(
+            "Minimum coverage of both proteins (%)",
+            1.0,
+            100.0,
+            80.0,
+            step=1.0,
+            help=("Require the alignment to cover this fraction of both the query and target."),
+        )
+        evalue = st.text_input(
+            "Maximum E-value",
+            "1e-10",
+            help=("Lower values require stronger statistical evidence for a match."),
+        )
         parameters = {
             "identity": identity,
             "mutual_coverage": coverage,
             "evalue": evalue,
             "transport": "local",
         }
-        if config.subcluster_ssh_host and st.checkbox("Use the configured SSH analysis host"):
+        if config.subcluster_ssh_host and st.checkbox(
+            "Use the configured SSH analysis host",
+            help=(
+                "Run the task on the host in your trusted profile. Check its data "
+                "handling policy first."
+            ),
+        ):
             parameters["transport"] = "ssh"
             parameters["remote_allowed"] = st.checkbox(
                 f"Send the selected protein sequences to {config.subcluster_ssh_host}",
+                help=(
+                    "Confirm that these sequences may be sent to the named host for this analysis."
+                ),
             )
         execution = execution_choice(config_path=config_path, key="wb-subcluster-execution")
         permitted = "family" in (uploads | sources) and (
@@ -240,7 +275,12 @@ def render_subclustering(
     }
     if jobs:
         chosen = st.selectbox(
-            "Completed audited subclustering", list(jobs), key="wb-subcluster-job"
+            "Completed audited subclustering",
+            list(jobs),
+            key="wb-subcluster-job",
+            help=(
+                "Inspect a saved run with its thresholds, memberships and representative sequences."
+            ),
         )
         subcluster_review(config=config, job=jobs[chosen])
     else:

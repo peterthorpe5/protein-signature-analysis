@@ -9,6 +9,9 @@ include environment.yml
 include environment.denbi.yml
 include launch_protein_signature_denbi.sh
 include scripts/install_foldseek_lolalign.sh
+include scripts/build_suite_wheels.sh
+include scripts/check_combined_app.sh
+recursive-include integrations *.patch
 include run_protein_signature_analysis.sh
 include run_protein_signature_app.sh
 include run_completed_e3_workflow.sh

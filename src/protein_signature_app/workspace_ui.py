@@ -140,7 +140,14 @@ def render_storage(*, config: WorkbenchConfig) -> None:
             "Clear only owned scratch from finished jobs. Saved results, inputs, logs, source "
             "databases and configured search indexes stay available."
         )
-        days = st.number_input("Keep scratch for at least this many days", 1, 3650, 30, step=1)
+        days = st.number_input(
+            "Keep scratch for at least this many days",
+            1,
+            3650,
+            30,
+            step=1,
+            help=("Protect recent scratch files from cleanup. Review the proposed removals first."),
+        )
         key = "wb-storage-preview"
         if st.button("Preview disposable scratch"):
             st.session_state[key] = (

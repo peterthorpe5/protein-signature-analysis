@@ -15,7 +15,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from protein_signature_app import __version__
+from protein_signature_app import __version__, suite
 from protein_signature_app.backend import (
     canonical_table_names,
     canonical_table_preview,
@@ -129,6 +129,7 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--resource", type=Path)
+    parser.add_argument("--combined", action="store_true")
     parser.add_argument("--workbench-config", type=Path)
     arguments, _ = parser.parse_known_args()
     st.set_page_config(
@@ -140,9 +141,15 @@ def main() -> None:
     st.markdown(
         """
         <style>
-        .block-container {padding-top: 1.6rem; padding-bottom: 3rem;}
-        [data-testid="stMetric"] {border: 1px solid #dbe4ea; border-radius: 12px;
-          padding: 0.8rem; background: linear-gradient(145deg, #f8fbfc, #ffffff);}
+        .block-container {padding-top: 3.2rem; padding-bottom: 3rem; max-width: 1650px;}
+        [data-testid="stMetric"] {border: 1px solid #8294a544; border-radius: 12px;
+          padding: 0.8rem; background: #449f970a;}
+        .st-key-psa_suite_nav {border-top: 4px solid #13857f; padding: .65rem 0;}
+        .st-key-psa_suite_nav [data-testid="stWidgetLabel"] p {font-weight: 650;}
+        [data-testid="stSidebar"] [role="radiogroup"] label {padding: .21rem .45rem;}
+        [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+          border-radius: .45rem; background: #24978721; font-weight: 600;}
+        [data-testid="stSidebar"] [role="radiogroup"] label:hover {background: #24978711;}
         </style>
         """,
         unsafe_allow_html=True,
@@ -155,6 +162,18 @@ def main() -> None:
         except InputValidationError as error:
             st.error(str(error))
             st.stop()
+    area = suite.SIGNATURES
+    if arguments.combined:
+        area = suite.navigation(
+            campaign=arguments.resource is not None,
+            workbench=arguments.workbench_config is not None,
+        )
+        if area in (suite.E3, suite.OF):
+            suite.render_companion(area=area)
+            return
+        if area == suite.BROWSE and arguments.resource is None:
+            suite.render_lookup(database=None)
+            return
     if arguments.resource is None:
         st.sidebar.title("Protein signatures")
         st.sidebar.caption(f"Workbench v{__version__}")
@@ -170,6 +189,9 @@ def main() -> None:
     except Exception as error:
         st.error(f"Could not open the result: {error}")
         st.stop()
+    if area == suite.BROWSE:
+        suite.render_lookup(database=database)
+        return
     campaign = metadata.get("campaign", {}).get("campaign", {})
     st.session_state["help-result-metadata"] = metadata
     st.sidebar.title("Protein signatures")
@@ -179,25 +201,15 @@ def main() -> None:
     )
     page = st.sidebar.radio(
         "Explore",
-        (
-            "Overview",
-            "Signature explorer",
-            "Explainable prediction",
-            "Protein & Pfam",
-            "Classes & roles",
-            "Structures & folds",
-            "Model & alignment explorer",
-            "Orthology & partitions",
-            "Protein research workbench",
-            "Canonical data & downloads",
-            "Data quality & provenance",
-            "Glossary & help",
-        ),
+        tuple(suite.PAGES),
         key="signature-app-page",
+        help=(
+            "Choose a task. The question mark panels on each page explain the evidence and limits."
+        ),
     )
     with st.sidebar.expander("How to use this page"):
         st.markdown(PAGE_HELP[page])
-        st.caption("Open the question-mark panels on the page and hover over table headings.")
+        st.caption(suite.PAGE_TIPS if arguments.combined else suite.CONNECTION_TIPS)
     if page == "Overview":
         _render_overview(
             database=database, metadata=metadata, inventory_identity=inventory_identity
@@ -480,7 +492,13 @@ def _render_canonical_data(*, database: Path) -> None:
         "Manageable tables have full formatted Excel workbooks; very large tables have a "
         f"compact workbook and filtered exporter. All {len(names)} datasets are available."
     )
-    table_name = st.selectbox("Canonical dataset", names)
+    table_name = st.selectbox(
+        "Canonical dataset",
+        names,
+        help=(
+            "Choose a published table. The preview and file details belong to the same campaign."
+        ),
+    )
     row_count = table_count(database=database, table_name=table_name)
     st.subheader(str(table_name).replace("_", " ").title())
     st.caption(f"{row_count:,} rows; previewing at most 500 rows below.")
@@ -551,13 +569,26 @@ def _render_filtered_feature_export(*, database: Path) -> None:
         table_name="features",
         column_name="feature_type",
     )
-    selected_types = tuple(st.multiselect("Feature types to export", available_types))
-    protein_id = st.text_input("Exact protein identifier (optional)")
-    feature_id_contains = st.text_input("Feature identifier contains (optional)")
+    selected_types = tuple(
+        st.multiselect(
+            "Feature types to export",
+            available_types,
+            help=("Include only the specified evidence families in this export."),
+        )
+    )
+    protein_id = st.text_input(
+        "Exact protein identifier (optional)",
+        help=("Restrict the export to one published identifier. Leave blank for all proteins."),
+    )
+    feature_id_contains = st.text_input(
+        "Feature identifier contains (optional)",
+        help=("Enter part of a feature ID to narrow the export, for example a Pfam accession."),
+    )
     maximum_rows = st.selectbox(
         "Maximum exported rows",
         (10_000, 50_000, 100_000, 250_000),
         index=2,
+        help=("Set the upper bound on the number of rows to prepare for this download."),
     )
     if not st.button("Prepare filtered feature downloads"):
         return
@@ -978,12 +1009,28 @@ def _render_signatures(*, database: Path) -> None:
             for comparison in comparisons
         }
     )
-    selected_comparison = comparison_choices[st.selectbox("Comparison", tuple(comparison_choices))]
+    selected_comparison = comparison_choices[
+        st.selectbox(
+            "Comparison",
+            tuple(comparison_choices),
+            help=(
+                "Check which class is the target and which is the background "
+                "before reading the effect."
+            ),
+        )
+    ]
     selected_outcome = outcomes.loc[outcomes["comparison_id"] == selected_comparison].iloc[0]
     st.caption(
         f"Comparison outcome: {selected_outcome['analysis_status'].replace('_', ' ').lower()}."
     )
-    selected_types = st.multiselect("Feature types", feature_types, default=feature_types)
+    selected_types = st.multiselect(
+        "Feature types",
+        feature_types,
+        default=feature_types,
+        help=(
+            "Limit the results to the selected types of sequence, domain or structural evidence."
+        ),
+    )
     if not selected_types:
         st.info("Select at least one feature type.")
         return
@@ -1219,7 +1266,16 @@ def _render_explainable_ml(*, database: Path) -> None:
             for row in catalogue.itertuples(index=False)
         }
     )
-    comparison_id = model_choices[st.selectbox("Model comparison", tuple(model_choices))]
+    comparison_id = model_choices[
+        st.selectbox(
+            "Model comparison",
+            tuple(model_choices),
+            help=(
+                "Select a trained comparison. Check the held-out results before "
+                "interpreting a prediction."
+            ),
+        )
+    ]
     LOGGER.debug("Rendering published model comparison %s", comparison_id)
     model = query_dataframe(
         database=database,
@@ -1366,6 +1422,7 @@ def _render_explainable_ml(*, database: Path) -> None:
     protein_id = st.selectbox(
         f"Explain {explained_partition.lower()} protein",
         tuple(str(value) for value in predictions["protein_id"].tolist()),
+        help=("Inspect which features contributed to the selected protein’s model output."),
     )
     local = query_dataframe(
         database=database,
@@ -1894,8 +1951,26 @@ def _render_proteins(*, database: Path) -> None:
         "Suggested proteins have published class memberships, with available models "
         "first. Enter an exact protein ID to inspect any other published sequence."
     )
-    selected_id = st.selectbox("Suggested labelled protein", protein_ids) if protein_ids else ""
-    exact_id = st.text_input("Exact published protein ID (optional)").strip()
+    selected_id = (
+        st.selectbox(
+            "Suggested labelled protein",
+            protein_ids,
+            help=(
+                "Browse a shortlist of labelled proteins. Use the exact ID field "
+                "for other proteins."
+            ),
+        )
+        if protein_ids
+        else ""
+    )
+    exact_id = st.text_input(
+        "Exact published protein ID (optional)",
+        key="signature-exact-protein",
+        help=(
+            "Copy the full ID from the proteins table. A typed ID takes "
+            "priority over the shortlist."
+        ),
+    ).strip()
     protein_id = exact_id or selected_id
     if not protein_id:
         st.info("Enter a published protein ID to inspect its evidence.")
@@ -1911,10 +1986,10 @@ def _render_proteins(*, database: Path) -> None:
     if inventory.empty:
         st.warning(f"Protein {protein_id!r} is not present in this completed result.")
         return
-    _render_downloadable_table(
-        frame=inventory,
-        download_name=f"{protein_id}_protein_inventory",
-    )
+    _render_downloadable_table(frame=inventory, download_name=f"{protein_id}_protein_inventory")
+    if suite.SOURCES in st.session_state:
+        suite.related_protein(protein_id=protein_id)
+
     section = st.radio(
         "Protein evidence",
         ("Labels", "Domains", "Positive features", "Feature assessments"),
@@ -2394,7 +2469,12 @@ def _render_structures(*, database: Path) -> None:
             frame=density,
             download_name="all_structural_alignment_score_coverage_bins",
         )
-    if st.checkbox("Inspect the 5,000 highest-scoring structural pairs"):
+    if st.checkbox(
+        "Inspect the 5,000 highest-scoring structural pairs",
+        help=(
+            "Load a bounded preview of structural matches. Use the canonical tables for all pairs."
+        ),
+    ):
         st.caption(
             "This is a score-ranked subset for inspecting individual pairs. "
             "It is deliberately not used to estimate the score distribution."
@@ -2479,7 +2559,11 @@ def _render_model_explorer(*, database: Path) -> None:
         )
     comparison_choices = _comparison_choices(descriptions=descriptions)
     comparison_id = comparison_choices[
-        st.selectbox("Comparison for protein and model mapping", tuple(comparison_choices))
+        st.selectbox(
+            "Comparison for protein and model mapping",
+            tuple(comparison_choices),
+            help=("Choose which comparison supplies the evidence shown on the protein or model."),
+        )
     ]
     selected = overview.loc[overview["comparison_id"] == comparison_id].iloc[0]
     if int(selected["enriched_count"]) == 0:
@@ -2501,8 +2585,18 @@ def _render_model_explorer(*, database: Path) -> None:
         f"{len(proteins):,} suggested proteins are available. Select one below "
         "or enter an exact published protein ID."
     )
-    suggested_id = st.selectbox("Protein to inspect", proteins)
-    typed_id = st.text_input("Exact protein ID (optional; overrides selection)").strip()
+    suggested_id = st.selectbox(
+        "Protein to inspect",
+        proteins,
+        help=("Choose the sequence on which to map features and inspect available models."),
+    )
+    typed_id = st.text_input(
+        "Exact protein ID (optional; overrides selection)",
+        help=(
+            "Paste a full published ID to override the shortlist. Clear this "
+            "field to use the list again."
+        ),
+    ).strip()
     protein_id = typed_id or suggested_id
     protein = query_dataframe(
         database=database,
@@ -2539,7 +2633,15 @@ def _render_model_explorer(*, database: Path) -> None:
         if annotations is not None
         else ("Published signatures",)
     )
-    mode = st.radio("Enrichment colour source", mode_options, horizontal=True)
+    mode = st.radio(
+        "Enrichment colour source",
+        mode_options,
+        horizontal=True,
+        help=(
+            "Select the evidence used for the colour scale. Read the legend "
+            "before comparing models."
+        ),
+    )
     evidence_tier = (
         st.selectbox(
             "Published evidence tier",
@@ -2629,7 +2731,10 @@ def _render_model_explorer(*, database: Path) -> None:
         descriptions=descriptions,
         comparison_id=comparison_id,
     )
-    if st.checkbox("Inspect a paired sequence alignment"):
+    if st.checkbox(
+        "Inspect a paired sequence alignment",
+        help=("Inspect residue correspondence and gaps between the selected protein sequences."),
+    ):
         st.subheader("Paired sequence alignment")
         _render_pair_alignment(
             database=database,
@@ -2641,7 +2746,10 @@ def _render_model_explorer(*, database: Path) -> None:
             evidence_tier=evidence_tier,
             maximum_features=maximum_features,
         )
-    if st.checkbox("Compare ranked signatures across classes"):
+    if st.checkbox(
+        "Compare ranked signatures across classes",
+        help=("Open the side-by-side view to see which signatures recur in different comparisons."),
+    ):
         _render_ranked_associations(
             database=database,
             enriched_comparisons=enriched_comparisons,
@@ -2702,10 +2810,17 @@ def _render_ranked_associations(
         "Comparisons in ranked association table",
         available_labels,
         default=available_labels[:10],
+        help=("Choose the target and background comparisons to include in the ranked table."),
     )
     selected_results = tuple(choices[label] for label in selected_labels)
     if selected_results:
-        rows_per_comparison = st.selectbox("Maximum results per comparison", (20, 100, 500, 1_000))
+        rows_per_comparison = st.selectbox(
+            "Maximum results per comparison",
+            (20, 100, 500, 1_000),
+            help=(
+                "Limit the number of ranked entries displayed for each comparison independently."
+            ),
+        )
         placeholders = ",".join("?" for _ in selected_results)
         ranked = query_dataframe(
             database=database,
@@ -2986,7 +3101,16 @@ def _render_model_for_protein(
             f"{row.structure_id} · {row.structure_source} · record {index + 1}"
             for index, row in enumerate(models.itertuples(index=False))
         )
-        selected = model_options.index(st.selectbox("Published structure record", model_options))
+        selected = model_options.index(
+            st.selectbox(
+                "Published structure record",
+                model_options,
+                help=(
+                    "Choose one saved model and check its provenance before "
+                    "interpreting its coordinates."
+                ),
+            )
+        )
         row = models.iloc[selected]
         relative = str(row["coordinate_path"] or "")
         if relative:
@@ -3046,6 +3170,8 @@ def _render_model_for_protein(
         st.warning(str(error))
         return
     exact = trace.matches_sequence(sequence=sequence)
+    if exact:
+        suite.render_geometry(protein_id=protein_id, payload=payload, filename=filename)
     if not exact:
         st.warning(
             "This model does not match the full published sequence and residue numbering. "
@@ -3247,7 +3373,16 @@ def _render_pair_alignment(
         f"TM {_metric_text(row.tm_score)} · record {index + 1}"
         for index, row in enumerate(candidates.itertuples(index=False))
     )
-    selected = pair_options.index(st.selectbox("Published structural comparison", pair_options))
+    selected = pair_options.index(
+        st.selectbox(
+            "Published structural comparison",
+            pair_options,
+            help=(
+                "Select a recorded pair and method. Different alignment methods "
+                "need separate interpretation."
+            ),
+        )
+    )
     selected_pair = candidates.iloc[selected]
     other_id = str(
         selected_pair["protein_b_id"]

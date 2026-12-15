@@ -155,11 +155,12 @@ def test_validate_and_resume_are_deterministic(tmp_path: Path, example_dir: Path
 
 
 def test_incomplete_publication_resumes_from_analysis_checkpoint(
-    completed_result: Path,
+    resumable_result: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A missing final result should republish without repeating scientific analysis."""
 
+    completed_result = resumable_result
     config_path = completed_result.parent / "campaign.yaml"
     destination = completed_result
     shutil.rmtree(destination)
